@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zerx Wheel</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+      background: #0d2b52;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+      overflow-x: hidden;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: 1px;
+    }
+
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mode-bar,
+    .duration-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 7px 14px;
+      border-radius: 12px;
+    }
+
+    .mode-bar span,
+    .duration-bar span {
+      font-size: 13px;
+      font-weight: bold;
+      margin-right: 2px;
+    }
+
+    .mode-btn,
+    .dur-btn {
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      border: 2px solid transparent;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .mode-btn.active,
+    .dur-btn.active {
+      background: #ffbe0b;
+      color: #111111;
+    }
+
+    .mode-btn:disabled,
+    .dur-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .draw-controls {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      max-width: 440px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .draw-controls.active {
+      display: flex;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .input-row input {
+      flex: 1;
+      padding: 10px 14px;
+      font-size: 15px;
+      border: none;
+      border-radius: 10px;
+      outline: none;
+      background: #ffffff;
+      color: #111111;
+      user-select: text;
+    }
+
+    .reset-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .small-btn {
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: bold;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .small-btn:hover:not(:disabled) {
+      transform: scale(1.03);
+    }
+
+    .small-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #resetNamesBtn {
+      background: #ef476f;
+      color: #ffffff;
+    }
+
+    #fullResetBtn {
+      background: #2ec4b6;
+      color: #0b2239;
+    }
+
+    .wheel-box {
+      position: relative;
+      width: 315px;
+      height: 315px;
+      margin-top: -32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      transition: margin-top 0.15s ease;
+    }
+
+    body.mode-bw .wheel-box {
+      margin-top: 8px;
+    }
+
+    .pointer {
+      position: absolute;
+      top: -14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 16px solid transparent;
+      border-right: 16px solid transparent;
+      border-top: 28px solid #ffbe0b;
+      z-index: 10;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+      transition: transform 0.08s ease;
+    }
+
+    .pointer.tick {
+      transform: translateX(-50%) rotate(-18deg);
+    }
+
+    #wheelCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 6px solid #ffffff;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    #spinBtn {
+      margin-top: 4px;
+      padding: 14px 38px;
+      font-size: 18px;
+      font-weight: bold;
+      border: none;
+      border-radius: 12px;
+      background: #ffbe0b;
+      color: #111111;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+      transition: transform 0.15s ease, opacity 0.2s ease;
+      z-index: 5;
+    }
+
+    #spinBtn:hover:not(:disabled) {
+      transform: scale(1.04);
+    }
+
+    #spinBtn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Winner Popup Banner (only for Gift Mode) */
+    .winner-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 16, 33, 0.68);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+
+    .winner-overlay.show {
+      display: flex;
+      animation: fadeInBg 0.2s ease forwards;
+    }
+
+    .winner-card {
+      position: relative;
+      background: linear-gradient(145deg, #163d6e, #0b1f3a);
+      border: 3px solid #ffbe0b;
+      border-radius: 22px;
+      padding: 32px 44px;
+      text-align: center;
+      box-shadow: 0 0 40px rgba(255, 190, 11, 0.35), 0 20px 50px rgba(0, 0, 0, 0.6);
+      transform: scale(0.6);
+      opacity: 0;
+    }
+
+    .winner-overlay.show .winner-card {
+      animation: popInWinner 0.38s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+    }
+
+    .winner-tag {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #ffbe0b;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .winner-name {
+      font-size: 38px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      margin-bottom: 22px;
+      word-break: break-word;
+    }
+
+    .winner-close {
+      padding: 10px 26px;
+      font-size: 15px;
+      font-weight: bold;
+      border: none;
+      border-radius: 10px;
+      background: #ffbe0b;
+      color: #111111;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .winner-close:hover {
+      transform: scale(1.05);
+    }
+
+    @keyframes fadeInBg {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes popInWinner {
+      0% {
+        transform: scale(0.55) translateY(20px);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body class="mode-bw">
+  <h1>Zerx Wheel</h1>
+
+  <div class="controls-stack">
+    <div class="mode-bar">
+      <span>Mode:</span>
+      <button class="mode-btn active" data-mode="bw">Black / White</button>
+      <button class="mode-btn" data-mode="draw">Gift Mode</button>
+    </div>
+
+    <div class="duration-bar">
+      <span>Spin Time:</span>
+      <button class="dur-btn active" data-sec="3">3s</button>
+      <button class="dur-btn" data-sec="7">7s</button>
+      <button class="dur-btn" data-sec="10">10s</button>
+    </div>
+  </div>
+
+  <div class="draw-controls" id="drawControls">
+    <div class="input-row">
+      <input type="text" id="nameInput" placeholder="Enter name" maxlength="24" />
+      <div class="reset-col">
+        <button class="small-btn" id="resetNamesBtn">Reset</button>
+        <button class="small-btn" id="fullResetBtn">Full Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wheel-box">
+    <div class="pointer" id="pointer"></div>
+    <canvas id="wheelCanvas" width="315" height="315"></canvas>
+  </div>
+
+  <button id="spinBtn">SPIN</button>
+
+  <div class="winner-overlay" id="winnerOverlay">
+    <div class="winner-card">
+      <div class="winner-tag">Selected</div>
+      <div class="winner-name" id="winnerName"></div>
+      <button class="winner-close" id="winnerCloseBtn">OK</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+    const pointerEl = document.getElementById("pointer");
+    const spinBtn = document.getElementById("spinBtn");
+    const durBtns = document.querySelectorAll(".dur-btn");
+    const modeBtns = document.querySelectorAll(".mode-btn");
+    const drawControls = document.getElementById("drawControls");
+    const nameInput = document.getElementById("nameInput");
+    const resetNamesBtn = document.getElementById("resetNamesBtn");
+    const fullResetBtn = document.getElementById("fullResetBtn");
+
+    const winnerOverlay = document.getElementById("winnerOverlay");
+    const winnerNameEl = document.getElementById("winnerName");
+    const winnerCloseBtn = document.getElementById("winnerCloseBtn");
+
+    const drawPalette = [
+      "#e63946",
+      "#2a9d8f",
+      "#f4a261",
+      "#457b9d",
+      "#8338ec",
+      "#06d6a0",
+      "#fb5607",
+      "#3a86ff"
+    ];
+
+    let currentMode = "bw";
+    let drawNames = [];
+    let initialDrawNames = [];
+    let currentRotation = 0;
+    let isSpinning = false;
+    let forcedChoice = null; // 'WHITE', 'BLACK', or null
+    let spinDuration = 3;
+
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playSliceTick() {
+      pointerEl.classList.remove("tick");
+      void pointerEl.offsetWidth;
+      pointerEl.classList.add("tick");
+      setTimeout(() => pointerEl.classList.remove("tick"), 75);
+
+      const ctxAudio = getAudioCtx();
+      if (!ctxAudio) return;
+
+      const now = ctxAudio.currentTime;
+      const osc = ctxAudio.createOscillator();
+      const filter = ctxAudio.createBiquadFilter();
+      const gain = ctxAudio.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.045);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(680, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.05);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctxAudio.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    function playFinishSound() {
+      const ctxAudio = getAudioCtx();
+      if (!ctxAudio) return;
+
+      const now = ctxAudio.currentTime;
+      const notes = [392.0, 493.88, 587.33];
+
+      notes.forEach((freq, idx) => {
+        const start = now + idx * 0.09;
+        const osc = ctxAudio.createOscillator();
+        const filter = ctxAudio.createBiquadFilter();
+        const gain = ctxAudio.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, start);
+
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(1000, start);
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.075, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.42);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctxAudio.destination);
+
+        osc.start(start);
+        osc.stop(start + 0.44);
+      });
+    }
+
+    function showWinnerBanner(text) {
+      winnerNameEl.textContent = text;
+      winnerOverlay.classList.add("show");
+    }
+
+    function hideWinnerBanner() {
+      winnerOverlay.classList.remove("show");
+    }
+
+    winnerCloseBtn.addEventListener("click", hideWinnerBanner);
+    winnerOverlay.addEventListener("click", (e) => {
+      if (e.target === winnerOverlay) hideWinnerBanner();
+    });
+
+    function getItems() {
+      if (currentMode === "bw") {
+        return [
+          { label: "BLACK", color: "#111111", textColor: "#ffffff" },
+          { label: "WHITE", color: "#f8f9fa", textColor: "#111111" }
+        ];
+      }
+
+      return drawNames.map((name, index) => ({
+        label: name,
+        color: drawPalette[index % drawPalette.length],
+        textColor: "#ffffff"
+      }));
+    }
+
+    function drawWheel() {
+      const items = getItems();
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = canvas.width / 2 - 4;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (items.length === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#1b3f6e";
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 16px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Add names above", cx, cy);
+        return;
+      }
+
+      const sliceDeg = 360 / items.length;
+      const sliceRad = (sliceDeg * Math.PI) / 180;
+      const rotRad = (currentRotation * Math.PI) / 180;
+
+      items.forEach((item, i) => {
+        const startAngle = -Math.PI / 2 + i * sliceRad + rotRad;
+        const endAngle = startAngle + sliceRad;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = item.color;
+        ctx.fill();
+
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + sliceRad / 2);
+        ctx.fillStyle = item.textColor;
+        ctx.font = items.length > 8 ? "bold 13px Arial" : "bold 17px Arial";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.label, radius - 18, 0);
+        ctx.restore();
+      });
+    }
+
+    function addName() {
+      if (isSpinning) return;
+      const val = nameInput.value.trim();
+      if (!val) return;
+
+      drawNames.push(val);
+      initialDrawNames.push(val);
+      nameInput.value = "";
+      nameInput.focus();
+
+      drawWheel();
+    }
+
+    function resetNames() {
+      if (isSpinning) return;
+      drawNames = [...initialDrawNames];
+      drawWheel();
+    }
+
+    function fullResetNames() {
+      if (isSpinning) return;
+      drawNames = [];
+      initialDrawNames = [];
+      nameInput.value = "";
+      drawWheel();
+    }
+
+    resetNamesBtn.addEventListener("click", resetNames);
+    fullResetBtn.addEventListener("click", fullResetNames);
+
+    nameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addName();
+      }
+    });
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (isSpinning) return;
+        modeBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentMode = btn.dataset.mode;
+
+        if (currentMode === "draw") {
+          document.body.classList.remove("mode-bw");
+          drawControls.classList.add("active");
+        } else {
+          document.body.classList.add("mode-bw");
+          drawControls.classList.remove("active");
+        }
+
+        drawWheel();
+      });
+    });
+
+    durBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (isSpinning) return;
+        durBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        spinDuration = Number(btn.dataset.sec);
+      });
+    });
+
+    // 1 = WHITE, 2 = BLACK, 0 = RANDOM, Space = SPIN
+    window.addEventListener("keydown", (e) => {
+      if (winnerOverlay.classList.contains("show") && (e.key === "Escape" || e.code === "Space")) {
+        e.preventDefault();
+        hideWinnerBanner();
+        return;
+      }
+
+      const isTyping = document.activeElement === nameInput;
+      if (!isTyping) {
+        if (e.code === "Space" || e.key === " ") {
+          e.preventDefault();
+          if (!isSpinning && !spinBtn.disabled) {
+            spinBtn.click();
+          }
+          return;
+        }
+        if (e.key === "1") forcedChoice = "WHITE";
+        if (e.key === "2") forcedChoice = "BLACK";
+        if (e.key === "0") forcedChoice = null;
+      }
+    });
+
+    function setControlsDisabled(disabled) {
+      spinBtn.disabled = disabled;
+      durBtns.forEach((b) => (b.disabled = disabled));
+      modeBtns.forEach((b) => (b.disabled = disabled));
+      resetNamesBtn.disabled = disabled;
+      fullResetBtn.disabled = disabled;
+      nameInput.disabled = disabled;
+    }
+
+    function getPointerSliceIndex(rotationDeg, sliceCount) {
+      const sliceDeg = 360 / sliceCount;
+      const angleUnderPointer = (360 - (((rotationDeg % 360) + 360) % 360)) % 360;
+      return Math.floor(angleUnderPointer / sliceDeg) % sliceCount;
+    }
+
+    spinBtn.addEventListener("click", () => {
+      if (isSpinning) return;
+      const items = getItems();
+      if (items.length === 0) return;
+
+      hideWinnerBanner();
+      isSpinning = true;
+      setControlsDisabled(true);
+      getAudioCtx();
+
+      const count = items.length;
+      const sliceDeg = 360 / count;
+
+      let chosenIndex;
+      if (currentMode === "bw" && forcedChoice) {
+        chosenIndex = items.findIndex((it) => it.label === forcedChoice);
+        if (chosenIndex === -1) chosenIndex = Math.floor(Math.random() * count);
+      } else {
+        chosenIndex = Math.floor(Math.random() * count);
+      }
+
+      const padding = Math.min(sliceDeg * 0.18, 12);
+      const desiredAngleOnWheel =
+        chosenIndex * sliceDeg + padding + Math.random() * Math.max(1, sliceDeg - padding * 2);
+
+      const targetMod = (360 - (desiredAngleOnWheel % 360)) % 360;
+      const currentMod = ((currentRotation % 360) + 360) % 360;
+      const deltaMod = (targetMod - currentMod + 360) % 360;
+
+      const startRotation = currentRotation;
+      const totalDelta = 360 * (spinDuration * 2) + deltaMod;
+      const startTime = performance.now();
+      const durationMs = spinDuration * 1000;
+
+      let lastSliceIndex = getPointerSliceIndex(currentRotation, count);
+
+      function easeOutQuint(t) {
+        return 1 - Math.pow(1 - t, 5);
+      }
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(elapsed / durationMs, 1);
+        const eased = easeOutQuint(t);
+
+        currentRotation = startRotation + totalDelta * eased;
+
+        const activeSliceIndex = getPointerSliceIndex(currentRotation, count);
+        if (activeSliceIndex !== lastSliceIndex) {
+          lastSliceIndex = activeSliceIndex;
+          playSliceTick();
+        }
+
+        drawWheel();
+
+        if (t < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          playFinishSound();
+
+          const winner = items[chosenIndex].label;
+
+          if (currentMode === "draw") {
+            drawNames.splice(chosenIndex, 1);
+            drawWheel();
+            showWinnerBanner(winner);
+          }
+
+          isSpinning = false;
+          setControlsDisabled(false);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    });
+
+    drawWheel();
+  </script>
+</body>
+</html>
